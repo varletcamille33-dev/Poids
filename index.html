@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Suivi de poids</title>
+<meta name="claude:search" content="Application de suivi de poids pour un régime. On saisit son poids du jour ou à une date choisie, on fixe un objectif et on voit une courbe d’évolution. Les données restent dans le navigateur du téléphone. Ressemble à une appli de pesée ou de journal de régime.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#2f8f5b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Poids">
+<style>
+:root{--bg:#f6f7f4;--card:#fff;--tx:#1d2420;--mu:#6b756e;--ac:#2f8f5b;--ln:#e3e7e2;--rd:#c0392b;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121613;--card:#1b211d;--tx:#eef2ee;--mu:#97a39a;--ac:#4cc585;--ln:#2a332d;--rd:#ff7a6b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121613;--card:#1b211d;--tx:#eef2ee;--mu:#97a39a;--ac:#4cc585;--ln:#2a332d;--rd:#ff7a6b;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
+main{max-width:480px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:4px 0 14px}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:16px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px}
+label{display:block;font-size:12px;color:var(--mu);margin-bottom:4px}
+input{width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--ln);border-radius:10px;padding:10px;min-width:0}
+button{font:inherit;border:0;border-radius:10px;padding:11px 14px;background:var(--ac);color:#fff;font-weight:600;width:100%;margin-top:10px}
+.sec{background:transparent;color:var(--ac);border:1px solid var(--ac);width:auto;margin:0;padding:10px 14px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:20px}.stats span{font-size:12px;color:var(--mu)}
+.li{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-top:1px solid var(--ln)}
+.li:first-child{border-top:0}
+.x{background:none;color:var(--rd);width:auto;margin:0;padding:4px 8px;font-size:18px}
+svg{width:100%;height:auto;display:block}
+.mu{color:var(--mu);font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<h1>⚖️ Suivi de poids</h1>
+
+<div class="card">
+  <div class="row">
+    <div style="flex:1"><label for="d">Date</label><input id="d" type="date"></div>
+    <div style="flex:1"><label for="w">Poids (kg)</label><input id="w" type="text" inputmode="decimal" placeholder="ex. 78,4"></div>
+  </div>
+  <button id="add">Enregistrer</button>
+  <div class="mu" id="msg" style="margin-top:8px"></div>
+</div>
+
+<div class="card stats" id="stats"></div>
+
+<div class="card">
+  <svg id="chart" viewBox="0 0 340 220" role="img" aria-label="Courbe de poids"></svg>
+</div>
+
+<div class="card">
+  <label for="g">Objectif (kg)</label>
+  <div class="row">
+    <input id="g" type="text" inputmode="decimal" placeholder="ex. 70">
+    <button class="sec" id="setg">OK</button>
+  </div>
+</div>
+
+<div class="card"><div id="list"></div></div>
+<p class="mu">Les données sont enregistrées sur ce téléphone, dans ce navigateur.</p>
+</main>
+<script>
+(function(){
+var KEY='suivi-poids-v1', S={e:{},g:null};
+try{var r=localStorage.getItem(KEY);if(r){var p=JSON.parse(r);if(p&&p.e)S=p;}}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+function $(i){return document.getElementById(i)}
+function today(){var t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')}
+function num(v){var n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:null}
+function f(n){return (Math.round(n*10)/10).toString().replace('.',',')}
+function fd(s){var a=s.split('-');return a[2]+'/'+a[1]+'/'+a[0]}
+function ts(s){var a=s.split('-');return new Date(+a[0],+a[1]-1,+a[2]).getTime()}
+$('d').value=today();
+if(S.g)$('g').value=f(S.g);
+
+$('add').onclick=function(){
+  var w=num($('w').value),d=$('d').value||today();
+  if(w===null||w<20||w>400){$('msg').textContent='Entrez un poids valide.';return}
+  var had=S.e[d]!==undefined;
+  S.e[d]=w;save();$('w').value='';
+  $('msg').textContent=(had?'Mis à jour : ':'Enregistré : ')+f(w)+' kg le '+fd(d)+'.';
+  render();
+};
+$('setg').onclick=function(){
+  var g=num($('g').value);
+  S.g=(g&&g>20&&g<400)?g:null;
+  if(!S.g)$('g').value='';
+  save();render();
+};
+function render(){
+  var ks=Object.keys(S.e).sort(),n=ks.length;
+  var st='';
+  if(n){
+    var first=S.e[ks[0]],last=S.e[ks[n-1]],diff=last-first;
+    st='<div><b>'+f(last)+'</b><span>Actuel</span></div>'+
+       '<div><b>'+(diff>0?'+':'')+f(diff)+'</b><span>Depuis le début</span></div>'+
+       '<div><b>'+(S.g?f(Math.abs(last-S.g)):'–')+'</b><span>'+(S.g?(last>S.g?'À perdre':'Objectif atteint'):'Objectif')+'</span></div>';
+  }else st='<div style="grid-column:1/4" class="mu">Aucune pesée pour l’instant.</div>';
+  $('stats').innerHTML=st;
+  chart(ks);
+  var h='';
+  ks.slice().reverse().forEach(function(k){
+    h+='<div class="li"><span>'+fd(k)+'</span><span><b>'+f(S.e[k])+' kg</b><button class="x" data-k="'+k+'" aria-label="Supprimer">✕</button></span></div>';
+  });
+  $('list').innerHTML=h||'<span class="mu">L’historique apparaîtra ici.</span>';
+  Array.prototype.forEach.call(document.querySelectorAll('.x'),function(b){
+    b.onclick=function(){delete S.e[b.dataset.k];save();render()};
+  });
+}
+function chart(ks){
+  var W=340,H=220,L=38,R=12,T=14,B=26,svg=$('chart');
+  if(!ks.length){svg.innerHTML='<text x="170" y="110" text-anchor="middle" fill="var(--mu)" font-size="13">Ajoutez une pesée pour voir la courbe</text>';return}
+  var vals=ks.map(function(k){return S.e[k]});
+  if(S.g)vals.push(S.g);
+  var mn=Math.min.apply(null,vals),mx=Math.max.apply(null,vals);
+  if(mx-mn<2){mn-=1;mx+=1}
+  var pad=(mx-mn)*.12;mn-=pad;mx+=pad;
+  var t0=ts(ks[0]),t1=ts(ks[ks.length-1]);
+  function X(k){return ks.length===1||t1===t0?(L+W-R)/2:L+(ts(k)-t0)/(t1-t0)*(W-L-R)}
+  function Y(v){return T+(mx-v)/(mx-mn)*(H-T-B)}
+  var s='';
+  for(var i=0;i<=3;i++){
+    var v=mn+(mx-mn)*i/3,y=Y(v);
+    s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'" stroke="var(--ln)"/><text x="'+(L-5)+'" y="'+(y+4)+'" text-anchor="end" font-size="10" fill="var(--mu)">'+f(v)+'</text>';
+  }
+  if(S.g){var gy=Y(S.g);s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+gy+'" y2="'+gy+'" stroke="var(--rd)" stroke-dasharray="5 4" stroke-width="1.5"/><text x="'+(W-R)+'" y="'+(gy-4)+'" text-anchor="end" font-size="10" fill="var(--rd)">Objectif '+f(S.g)+'</text>'}
+  var pts=ks.map(function(k){return X(k).toFixed(1)+','+Y(S.e[k]).toFixed(1)}).join(' ');
+  if(ks.length>1)s+='<polyline points="'+pts+'" fill="none" stroke="var(--ac)" stroke-width="2.5" stroke-linejoin="round"/>';
+  ks.forEach(function(k){s+='<circle cx="'+X(k).toFixed(1)+'" cy="'+Y(S.e[k]).toFixed(1)+'" r="3.5" fill="var(--ac)"/>'});
+  s+='<text x="'+L+'" y="'+(H-8)+'" font-size="10" fill="var(--mu)">'+fd(ks[0]).slice(0,5)+'</text>';
+  if(ks.length>1)s+='<text x="'+(W-R)+'" y="'+(H-8)+'" text-anchor="end" font-size="10" fill="var(--mu)">'+fd(ks[ks.length-1]).slice(0,5)+'</text>';
+  svg.innerHTML=s;
+}
+render();
+if("serviceWorker" in navigator){try{navigator.serviceWorker.register("sw.js")}catch(e){}}
+})();
+</script>
+</body>
+</html>
